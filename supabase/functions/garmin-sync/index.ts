@@ -69,7 +69,9 @@ Deno.serve(async (req) => {
     await db.from("sync_log").insert({ user_id: userId, ok, message });
 
   try {
-    const token = await getToken(env("GARMIN_API_KEY"));
+    const apiKey = Deno.env.get("GARMIN_API_KEY") ?? Deno.env.get("Garmin api key");
+    if (!apiKey) throw new Error("Mangler Garmin-nøkkel (GARMIN_API_KEY) i Supabase-hemmelighetene");
+    const token = await getToken(apiKey);
     const daily = new Map<string, Record<string, J>>();
     const row = (date: string) => {
       if (!daily.has(date)) daily.set(date, { user_id: userId, date });

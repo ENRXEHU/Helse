@@ -27,7 +27,7 @@ export function useActivities() {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.from('garmin_activities').select('activity_id,start_time,name,type_key,distance_m,duration_s,avg_hr,max_hr,calories,aerobic_te,anaerobic_te').order('start_time', { ascending: false }).limit(100);
+    const { data, error } = await supabase.from('garmin_activities').select('activity_id,start_time,name,type_key,distance_m,duration_s,avg_hr,max_hr,calories,aerobic_te,anaerobic_te,te_label:raw->>trainingEffectLabel').order('start_time', { ascending: false }).limit(100);
     if (error) setError(error.message);
     else { setError(null); setData((data ?? []) as Activity[]); }
     setLoading(false);

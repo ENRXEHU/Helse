@@ -39,6 +39,7 @@ export type Activity = {
   calories: number | null;
   aerobic_te: number | null;
   anaerobic_te: number | null;
+  te_label: string | null;
 };
 
 export type SyncLog = { ran_at: string; ok: boolean; message: string | null };
