@@ -29,7 +29,7 @@ export default function ActivitiesScreen() {
             <Meta k="Snittpuls" v={fmtNum(a.avg_hr)} />
             <Meta k="Kcal" v={fmtNum(a.calories)} />
           </View>
-          {a.aerobic_te != null ? <Muted>Treningseffekt: aerob {a.aerobic_te.toFixed(1)}{a.anaerobic_te != null ? ` · anaerob ${a.anaerobic_te.toFixed(1)}` : ''}</Muted> : null}
+          {a.te_label ? <Muted>Treningseffekt: {a.te_label.replace(/_/g, ' ').toLowerCase()}</Muted> : null}
         </View>
       )}
     />

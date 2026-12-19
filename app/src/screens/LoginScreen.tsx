@@ -10,10 +10,11 @@ export default function LoginScreen() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const submit = async (signUp: boolean) => {
+    if (!email.trim() || !password) { setMsg('Fyll inn e-post og passord.'); return; }
     setBusy(true);
     setMsg(null);
     const { error } = signUp ? await supabase.auth.signUp({ email, password }) : await supabase.auth.signInWithPassword({ email, password });
-    if (error) setMsg(error.message);
+    if (error) setMsg(error.message.includes('Invalid login') ? 'Feil e-post eller passord.' : error.message.includes('not allowed') ? 'Registrering er avslått.' : error.message);
     else if (signUp) setMsg('Konto opprettet. Hvis e-postbekreftelse er på, sjekk innboksen.');
     setBusy(false);
   };
