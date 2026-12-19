@@ -9,6 +9,7 @@ import LoginScreen from './src/screens/LoginScreen';
 import TodayScreen from './src/screens/TodayScreen';
 import TrendsScreen from './src/screens/TrendsScreen';
 import ActivitiesScreen from './src/screens/ActivitiesScreen';
+import FoodScreen from './src/screens/FoodScreen';
 import { c } from './src/theme';
 
 const Tab = createBottomTabNavigator();
@@ -38,8 +39,9 @@ export default function App() {
     <NavigationContainer theme={theme}>
       <StatusBar style="light" />
       {session ? (
-        <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted }}>
+        <Tab.Navigator screenOptions={{ headerShown: false, tabBarIcon: () => null, tabBarLabelStyle: { fontSize: 14, fontWeight: '600', paddingBottom: 6 }, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted }}>
           <Tab.Screen name="I dag" component={TodayScreen} />
+          <Tab.Screen name="Mat" component={FoodScreen} />
           <Tab.Screen name="Trender" component={TrendsScreen} />
           <Tab.Screen name="Aktiviteter" component={ActivitiesScreen} />
         </Tab.Navigator>
