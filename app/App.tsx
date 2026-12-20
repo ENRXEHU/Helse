@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { Session } from '@supabase/supabase-js';
 import { configured, supabase } from './src/lib/supabase';
 import LoginScreen from './src/screens/LoginScreen';
+import OverviewScreen from './src/screens/OverviewScreen';
 import TodayScreen from './src/screens/TodayScreen';
 import TrendsScreen from './src/screens/TrendsScreen';
 import ActivitiesScreen from './src/screens/ActivitiesScreen';
@@ -40,7 +41,8 @@ export default function App() {
     <NavigationContainer theme={theme}>
       <StatusBar style="light" />
       {session ? (
-        <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarShowLabel: false, tabBarIcon: ({ color }) => <Text numberOfLines={1} style={{ color, fontSize: 13, fontWeight: '600' }}>{route.name}</Text>, tabBarIconStyle: { width: '100%', height: 24 }, tabBarItemStyle: { justifyContent: 'center' }, tabBarStyle: Platform.OS === 'web' ? { height: 84, paddingTop: 6, paddingBottom: 30 } : undefined, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted })}>
+        <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarShowLabel: false, tabBarIcon: ({ color }) => <Text numberOfLines={1} style={{ color, fontSize: 12, fontWeight: '600' }}>{route.name}</Text>, tabBarIconStyle: { width: '100%', height: 24 }, tabBarItemStyle: { justifyContent: 'center' }, tabBarStyle: Platform.OS === 'web' ? { height: 84, paddingTop: 6, paddingBottom: 30 } : undefined, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted })}>
+          <Tab.Screen name="Oversikt" component={OverviewScreen} />
           <Tab.Screen name="I dag" component={TodayScreen} />
           <Tab.Screen name="Mat" component={FoodScreen} />
           <Tab.Screen name="Trening" component={TrainingScreen} />
