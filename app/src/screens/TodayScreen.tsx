@@ -21,7 +21,10 @@ export default function TodayScreen() {
     <ScrollView style={st.page} contentContainerStyle={st.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { reload(); sync.reload(); }} tintColor={c.muted} />}>
       <View style={st.head}>
         <Text style={st.h1}>I dag</Text>
-        <Text onPress={() => supabase.auth.signOut()} style={st.out}>Logg ut</Text>
+        <View style={{ flexDirection: 'row', gap: 20 }}>
+          <Text onPress={() => { reload(); sync.reload(); }} style={[st.out, { color: c.accent }]}>{loading ? 'Henter…' : '↻ Oppdater'}</Text>
+          <Text onPress={() => supabase.auth.signOut()} style={st.out}>Logg ut</Text>
+        </View>
       </View>
       {sync.last && !sync.last.ok ? (
         <Card style={{ borderColor: c.danger }}>
