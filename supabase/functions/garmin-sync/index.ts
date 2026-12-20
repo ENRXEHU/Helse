@@ -74,9 +74,10 @@ Deno.serve(async (req) => {
     const token = await getToken(apiKey);
     const daily = new Map<string, Record<string, J>>();
     let skipped = 0;
-    const row = (date: unknown): Record<string, J> => {
+    const dbg: string[] = [];
+    const row = (date: unknown, src?: unknown, tag = ""): Record<string, J> => {
       // Garmin sender av og til oppføringer uten gyldig dato (f.eks. ufullstendig ny dag): hopp over dem.
-      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { skipped++; return {}; }
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { skipped++; if (src && typeof src === "object") dbg.push(tag + ":" + Object.entries(src as Record<string, unknown>).filter(([, v]) => typeof v !== "object").slice(0, 8).map(([k, v]) => k + "=" + String(v)).join(",")); return {}; }
       if (!daily.has(date)) daily.set(date, { user_id: userId, date });
       return daily.get(date)!;
     };
@@ -85,7 +86,7 @@ Deno.serve(async (req) => {
       // Dagssammendrag
       const ds = await gget(token, `/usersummary-service/v2/dailysummaries?startDate=${from}&endDate=${to}`);
       for (const d of ds?.data ?? []) {
-        const r = row(d.calendarDate);
+        const r = row(d.calendarDate, d, "dag");
         Object.assign(r, {
           steps: num(d.movement?.steps?.value),
           step_goal: num(d.movement?.steps?.goal),
@@ -112,7 +113,7 @@ Deno.serve(async (req) => {
       // Søvn
       const sl = await gget(token, `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${from}&endDate=${to}`);
       for (const s of Array.isArray(sl) ? sl : []) {
-        const r = row(s.calendarDate);
+        const r = row(s.calendarDate, s, "søvn");
         Object.assign(r, {
           sleep_seconds: num(s.sleepTimeSeconds),
           sleep_deep_seconds: num(s.deepSleepSeconds),
@@ -128,7 +129,7 @@ Deno.serve(async (req) => {
       // HRV
       const hrv = await gget(token, `/hrv-service/hrv/daily/${from}/${to}`);
       for (const h of hrv?.hrvSummaries ?? []) {
-        const r = row(h.calendarDate);
+        const r = row(h.calendarDate, h, "hrv");
         Object.assign(r, {
           hrv_last_night: num(h.lastNightAvg),
           hrv_weekly_avg: num(h.weeklyAvg),
@@ -176,7 +177,7 @@ Deno.serve(async (req) => {
       if (page.length < 50) break;
     }
 
-    const msg = `OK: ${dailyRows.length} dager, ${acts} aktiviteter (siste ${days} dager)${skipped ? `, ${skipped} oppføringer uten dato hoppet over` : ""}`;
+    const msg = `OK: ${dailyRows.length} dager, ${acts} aktiviteter (siste ${days} dager)${skipped ? `, ${skipped} oppføringer uten dato hoppet over [${dbg.join(" | ").slice(0, 400)}]` : ""}`;
     await log(true, msg);
     return Response.json({ ok: true, message: msg });
   } catch (e) {
