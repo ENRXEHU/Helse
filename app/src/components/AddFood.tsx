@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Chips, Field, Muted } from './ui';
 import {
-  Analysis, AnalyzedItem, FoodLog, FoodResult, MEALS, Meal, NewEntry, addEntries, analyzeImage, loadRecents, mealForNow, scaleFood, searchFood,
+  AnalyzedItem, FoodLog, FoodResult, MEALS, Meal, NewEntry, addEntries, analyzeImage, loadRecents, mealForNow, scaleFood, searchFood,
 } from '../lib/food';
 import { imagesSupported, pickImage, Picked } from '../lib/image';
 import { c } from '../theme';
@@ -114,32 +114,60 @@ function SearchTab({ busy, onSave }: Saver) {
   );
 }
 
+const ARTIFACT_URL = 'https://claude.ai/artifact/GDnPH9mEJMhuwykwyQP3Bg';
+
+type Row = AnalyzedItem & { on: boolean; grams: string };
+
+// Koden fra analysesiden: "HELSE1:" + base64(UTF-8 JSON { v:1, items:[{n,g,k,p,c,f,fi}] })
+function parseCode(text: string): Row[] {
+  const m = text.trim().match(/HELSE1:([A-Za-z0-9+/=]+)/);
+  if (!m) throw new Error('Koden ser ikke riktig ut. Kopier hele koden fra analysesiden.');
+  let data: { v?: number; items?: { n: string; g: number; k: number; p: number; c: number; f: number; fi?: number }[] };
+  try {
+    const bin = atob(m[1]);
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch { throw new Error('Kunne ikke lese koden. Kopier den på nytt.'); }
+  if (data.v !== 1 || !Array.isArray(data.items) || !data.items.length) throw new Error('Koden inneholder ingen matvarer.');
+  const n = (v: unknown) => { const x = Number(v); return isFinite(x) && x >= 0 && x < 100000 ? x : 0; };
+  return data.items.slice(0, 20).map((i) => ({
+    name: String(i.n ?? 'Matvare').slice(0, 80), estimated_grams: Math.max(1, n(i.g)), kcal: n(i.k), protein_g: n(i.p), carbs_g: n(i.c), fat_g: n(i.f), fiber_g: n(i.fi),
+    confidence: 'middels' as const, on: true, grams: String(Math.round(n(i.g))),
+  }));
+}
+
 function PhotoTab({ busy, onSave, setErr }: Saver & { setErr: (e: string | null) => void }) {
+  const [code, setCode] = useState('');
+  const [items, setItems] = useState<Row[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [adv, setAdv] = useState(false);
   const [img, setImg] = useState<Picked | null>(null);
   const [hint, setHint] = useState('');
   const [analysing, setAnalysing] = useState(false);
-  const [res, setRes] = useState<Analysis | null>(null);
-  const [items, setItems] = useState<(AnalyzedItem & { on: boolean; grams: string })[]>([]);
 
-  if (!imagesSupported) return <Muted>Bildeanalyse støttes foreløpig bare i nettappen.</Muted>;
-
+  const onCode = (t: string) => {
+    setCode(t); setErr(null);
+    if (!t.trim()) { setItems([]); return; }
+    try { setItems(parseCode(t)); setNote('Estimat fra Claude. Juster gram hvis porsjonen ser annerledes ut.'); }
+    catch (e) { setItems([]); if (t.trim().length > 12) setErr(e instanceof Error ? e.message : String(e)); }
+  };
   const pick = async () => {
     const p = await pickImage();
-    if (p) { setImg(p); setRes(null); setItems([]); setErr(null); }
+    if (p) { setImg(p); setItems([]); setErr(null); }
   };
   const run = async () => {
     if (!img) return;
     setAnalysing(true); setErr(null);
     try {
       const a = await analyzeImage(img.base64, img.mediaType, hint);
-      setRes(a);
       setItems(a.items.map((i) => ({ ...i, on: true, grams: String(Math.round(i.estimated_grams)) })));
+      setNote(a.notes || null);
       if (!a.is_food) setErr('Jeg ser ikke mat på dette bildet.');
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     setAnalysing(false);
   };
   // Skalerer kcal og makroer proporsjonalt når du endrer gram.
-  const scaled = (i: AnalyzedItem & { grams: string }) => {
+  const scaled = (i: Row) => {
     const f = i.estimated_grams > 0 ? num(i.grams) / i.estimated_grams : 1;
     const r = (n: number | undefined) => (n == null ? null : Math.round(n * f * 10) / 10);
     return { kcal: Math.round(i.kcal * f), protein_g: r(i.protein_g), carbs_g: r(i.carbs_g), fat_g: r(i.fat_g), fiber_g: r(i.fiber_g) };
@@ -149,14 +177,15 @@ function PhotoTab({ busy, onSave, setErr }: Saver & { setErr: (e: string | null)
 
   return (
     <View>
-      <Btn label={img ? 'Velg et annet bilde' : 'Ta eller velg bilde'} kind={img ? 'ghost' : 'primary'} onPress={pick} />
-      {img ? <Image source={{ uri: img.uri }} style={st.photo} resizeMode="cover" /> : null}
-      {img ? <Field label="Beskrivelse (valgfritt, gjør estimatet bedre)" value={hint} onChangeText={setHint} placeholder="f.eks. 2 egg og 2 brødskiver med smør" /> : null}
-      {img && !res ? <Btn label={analysing ? 'Analyserer…' : 'Analyser bildet'} disabled={analysing} onPress={run} /> : null}
-      {analysing ? <ActivityIndicator color={c.accent} style={{ margin: 12 }} /> : null}
-      {res && res.items.length ? (
+      <Text style={st.itemName}>Gratis bildeanalyse med Claude</Text>
+      <Muted>Bruker Claude-abonnementet ditt, ingen API-nøkkel. Åpne analysesiden, velg bilde og trykk «Kopier koden». Kom tilbake hit og lim den inn.</Muted>
+      <Btn label="1. Åpne bildeanalyse i Claude" onPress={() => Linking.openURL(ARTIFACT_URL)} />
+      <View style={{ height: 10 }} />
+      <Text style={st.lbl}>2. Lim inn koden her</Text>
+      <TextInput style={st.codeBox} value={code} onChangeText={onCode} multiline placeholder="HELSE1:…" placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false} />
+
+      {items.length ? (
         <View style={{ marginTop: 12 }}>
-          <Text style={st.itemName}>{res.meal_description}</Text>
           {items.map((i, idx) => {
             const v = scaled(i);
             return (
@@ -164,19 +193,33 @@ function PhotoTab({ busy, onSave, setErr }: Saver & { setErr: (e: string | null)
                 <Pressable onPress={() => setItems(items.map((x, k) => (k === idx ? { ...x, on: !x.on } : x)))} style={[st.check, i.on && st.checkOn]}><Text style={{ color: '#0E1116', fontWeight: '800' }}>{i.on ? '✓' : ''}</Text></Pressable>
                 <View style={{ flex: 1 }}>
                   <Text style={st.itemName}>{i.name}</Text>
-                  <Muted>P {v.protein_g} · K {v.carbs_g} · F {v.fat_g} · sikkerhet: {i.confidence}</Muted>
+                  <Muted>P {v.protein_g} · K {v.carbs_g} · F {v.fat_g}</Muted>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={st.kcal}>{v.kcal}<Text style={st.unit}> kcal</Text></Text>
-                  <TextInput style={st.gramInput} value={i.grams} keyboardType="numeric" onChangeText={(t) => setItems(items.map((x, k) => (k === idx ? { ...x, grams: t } : x)))} />
+                  <TextInput style={st.gramInput} value={i.grams} keyboardType="numeric" onChangeText={(tx) => setItems(items.map((x, k) => (k === idx ? { ...x, grams: tx } : x)))} />
                 </View>
               </View>
             );
           })}
           <Text style={st.total}>{total} kcal</Text>
-          {res.notes ? <Muted>{res.notes}</Muted> : null}
+          {note ? <Muted>{note}</Muted> : null}
           <Btn label="Legg til valgte" disabled={busy || !chosen.length} onPress={() => onSave(chosen.map((i) => ({ name: i.name, grams: num(i.grams), source: 'photo', ...scaled(i) })))} />
-          <Muted>Dette er et estimat fra bildet. Juster gram hvis porsjonen ser annerledes ut.</Muted>
+        </View>
+      ) : null}
+
+      {imagesSupported ? (
+        <View style={{ marginTop: 24 }}>
+          <Pressable onPress={() => setAdv(!adv)}><Text style={st.link}>{adv ? '▾' : '▸'} Avansert: automatisk analyse (krever API-nøkkel)</Text></Pressable>
+          {adv ? (
+            <View>
+              <Btn label={img ? 'Velg et annet bilde' : 'Ta eller velg bilde'} kind="ghost" onPress={pick} />
+              {img ? <Image source={{ uri: img.uri }} style={st.photo} resizeMode="cover" /> : null}
+              {img ? <Field label="Beskrivelse (valgfritt)" value={hint} onChangeText={setHint} placeholder="f.eks. 2 egg og 2 brødskiver med smør" /> : null}
+              {img ? <Btn label={analysing ? 'Analyserer…' : 'Analyser bildet'} disabled={analysing} onPress={run} /> : null}
+              {analysing ? <ActivityIndicator color={c.accent} style={{ margin: 12 }} /> : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -239,5 +282,8 @@ const st = StyleSheet.create({
   photo: { width: '100%', height: 220, borderRadius: 12, marginVertical: 10 },
   check: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: c.accent, borderColor: c.accent },
+  lbl: { color: c.muted, fontSize: 12, marginBottom: 4 },
+  link: { color: c.muted, fontSize: 13, marginBottom: 8 },
+  codeBox: { backgroundColor: c.card, color: c.text, borderRadius: 12, borderWidth: 1, borderColor: c.border, padding: 12, minHeight: 80, fontSize: 12 },
   gramInput: { backgroundColor: c.bg, color: c.text, borderRadius: 8, borderWidth: 1, borderColor: c.border, paddingVertical: 4, paddingHorizontal: 8, width: 64, textAlign: 'right', marginTop: 4 },
 });

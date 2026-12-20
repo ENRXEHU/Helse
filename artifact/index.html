@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matbilde til kalorier</title>
+<meta name="claude:search" content="Et verktøy der du velger eller tar et bilde av et måltid, og Claude estimerer kalorier, protein, karbohydrat og fett per matvare. Du kan justere gram, og kopiere resultatet som en kode som limes inn i Helse-appen. Mørkt, enkelt mobilgrensesnitt. Også kjent som kaloriteller med bildeanalyse.">
+<style>
+/* Retning: mørk, rolig verktøyflate som matcher Helse-appen. Én aksentfarge (grønn), kort tekst, store trykkflater. */
+:root {
+  --bg: #0E1116;
+  --card: #171C23;
+  --line: #2A323D;
+  --text: #F2F4F7;
+  --muted: #98A2B1;
+  --accent: #4ADE80;
+  --warn: #FBBF24;
+  --bad: #F87171;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { padding: 20px 16px 64px; max-width: 560px; margin: 0 auto; line-height: 1.45; }
+h1 { font-size: 26px; margin: 8px 0 4px; font-weight: 800; text-wrap: balance; }
+p.lead { color: var(--muted); margin: 0 0 18px; }
+.steps { display: grid; gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 13px 16px; cursor: pointer; width: 100%; background: var(--accent); color: #0E1116; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], textarea { font: inherit; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+#preview { width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-bottom: 10px; display: none; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row .name { flex: 1; min-width: 0; font-weight: 600; }
+.row .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
+.row .kcal { font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; text-align: right; }
+.row .kcal small { color: var(--muted); font-weight: 400; font-size: 11px; }
+.row input[type=number] { width: 72px; text-align: right; padding: 6px 8px; margin-top: 4px; }
+.row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+.total { font-size: 34px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.macros { color: var(--muted); font-size: 14px; }
+.note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+.err { color: var(--bad); margin-top: 10px; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); margin-left: 6px; color: var(--muted); }
+.pill.lav { color: var(--warn); border-color: var(--warn); }
+.hidden { display: none; }
+textarea { min-height: 84px; font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Matbilde til kalorier</h1>
+<p class="lead">Velg et bilde av måltidet. Claude estimerer innholdet, og du kopierer resultatet inn i Helse-appen.</p>
+
+<div class="steps">
+  <section class="card" aria-labelledby="s1">
+    <h2 id="s1">1 · Bilde</h2>
+    <img id="preview" alt="Valgt måltid">
+    <input id="file" type="file" accept="image/*" class="hidden">
+    <button id="pick" type="button">Ta eller velg bilde</button>
+    <label for="hint">Beskrivelse (valgfritt, gir bedre estimat)</label>
+    <input id="hint" type="text" placeholder="f.eks. 2 egg og 2 brødskiver med smør" maxlength="300">
+    <div style="height:10px"></div>
+    <button id="go" type="button" disabled>Analyser bildet</button>
+    <div id="status" class="note" role="status"></div>
+    <div id="error" class="err" role="alert"></div>
+  </section>
+
+  <section class="card hidden" id="result" aria-labelledby="s2">
+    <h2 id="s2">2 · Estimat</h2>
+    <div id="desc" style="font-weight:700;margin-bottom:4px"></div>
+    <div id="items"></div>
+    <div class="total" id="total"></div>
+    <div class="macros" id="macros"></div>
+    <div class="note" id="notes"></div>
+  </section>
+
+  <section class="card hidden" id="copy" aria-labelledby="s3">
+    <h2 id="s3">3 · Til Helse-appen</h2>
+    <button id="copybtn" type="button">Kopier koden</button>
+    <div class="note">Åpne Helse, trykk Mat, Legg til mat, Bilde, og lim inn koden i feltet.</div>
+    <label for="code">Koden (merk og kopier selv hvis knappen ikke virker)</label>
+    <textarea id="code" readonly></textarea>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var blob = null, current = null, sampler = null;
+
+  var PROMPT = [
+    "Du er en erfaren klinisk ernæringsfysiolog som estimerer kalorier og makronæringsstoffer fra matbilder.",
+    "- Del måltidet i separate matvarer og estimer vekt i gram (spiselig del) ut fra tallerken-, bestikk- og emballasjestørrelse.",
+    "- Tenk på vanlige norske matvarer og porsjoner. Ta med synlig fett, saus, dressing og drikke.",
+    "- Verdiene må henge sammen: kcal ≈ 4×protein + 4×karbohydrat + 9×fett (innen ca. 10 %).",
+    "- Vær ærlig om usikkerhet: sett lav sikkerhet når porsjon eller innhold er uklart, og nevn skjulte kalorier (stekefett, smør, olje) i notes.",
+    "- Hvis brukeren har beskrevet maten, bruk beskrivelsen som fasit for hva maten er.",
+    "- Hvis bildet ikke viser mat eller drikke, sett is_food til false og items til [].",
+    "Svar KUN med gyldig JSON i dette formatet, uten forklaring rundt:",
+    '{"is_food":true,"meal_description":"kort norsk beskrivelse","items":[{"name":"norsk navn","grams":120,"kcal":200,"protein_g":10,"carbs_g":20,"fat_g":8,"fiber_g":2,"confidence":"høy|middels|lav"}],"notes":"usikkerhet og tips"}'
+  ].join("\n");
+
+  function downscale(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var max = 1280, s = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Kunne ikke behandle bildet")); }, "image/jpeg", 0.82);
+      };
+      img.onerror = function () { reject(new Error("Kunne ikke lese bildet. Prøv et annet.")); };
+      img.src = url;
+    });
+  }
+
+  $("pick").addEventListener("click", function () { $("file").click(); });
+  $("file").addEventListener("change", function () {
+    var f = $("file").files && $("file").files[0];
+    if (!f) return;
+    $("error").textContent = ""; $("status").textContent = "Gjør bildet klart…";
+    downscale(f).then(function (b) {
+      blob = b;
+      var p = $("preview"); p.src = URL.createObjectURL(b); p.style.display = "block";
+      $("go").disabled = false; $("status").textContent = "";
+      $("result").classList.add("hidden"); $("copy").classList.add("hidden");
+    }).catch(function (e) { $("status").textContent = ""; $("error").textContent = e.message; });
+  });
+
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+  function render() {
+    var box = $("items"); box.textContent = "";
+    current.items.forEach(function (it, idx) {
+      var f = it.base.grams > 0 ? it.grams / it.base.grams : 1;
+      var row = document.createElement("div"); row.className = "row";
+      var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.on; cb.id = "on" + idx; cb.setAttribute("aria-label", "Ta med " + it.name);
+      cb.addEventListener("change", function () { it.on = cb.checked; totals(); });
+      var mid = document.createElement("div"); mid.className = "name";
+      mid.appendChild(document.createTextNode(it.name));
+      var pill = document.createElement("span"); pill.className = "pill" + (it.confidence === "lav" ? " lav" : ""); pill.textContent = it.confidence; mid.appendChild(pill);
+      var sub = document.createElement("div"); sub.className = "sub"; sub.id = "sub" + idx; mid.appendChild(sub);
+      var right = document.createElement("div");
+      var k = document.createElement("div"); k.className = "kcal"; k.id = "k" + idx; right.appendChild(k);
+      var g = document.createElement("input"); g.type = "number"; g.min = "0"; g.value = Math.round(it.grams); g.id = "g" + idx; g.setAttribute("aria-label", "Gram " + it.name);
+      g.addEventListener("input", function () { it.grams = Math.max(0, num(g.value)); fill(idx); totals(); });
+      right.appendChild(g);
+      row.appendChild(cb); row.appendChild(mid); row.appendChild(right); box.appendChild(row);
+      fill(idx);
+    });
+    totals();
+  }
+  function scaled(it) {
+    var f = it.base.grams > 0 ? it.grams / it.base.grams : 1;
+    var r = function (n) { return Math.round(n * f * 10) / 10; };
+    return { kcal: Math.round(it.base.kcal * f), p: r(it.base.p), c: r(it.base.c), f: r(it.base.f), fi: r(it.base.fi) };
+  }
+  function fill(idx) {
+    var it = current.items[idx], v = scaled(it);
+    $("k" + idx).textContent = "";
+    $("k" + idx).appendChild(document.createTextNode(String(v.kcal) + " "));
+    var sm = document.createElement("small"); sm.textContent = "kcal"; $("k" + idx).appendChild(sm);
+    $("sub" + idx).textContent = "P " + v.p + " · K " + v.c + " · F " + v.f;
+  }
+  function totals() {
+    var t = { kcal: 0, p: 0, c: 0, f: 0 }, list = [];
+    current.items.forEach(function (it) {
+      if (!it.on) return;
+      var v = scaled(it); t.kcal += v.kcal; t.p += v.p; t.c += v.c; t.f += v.f;
+      list.push({ n: it.name.slice(0, 80), g: Math.round(it.grams), k: v.kcal, p: v.p, c: v.c, f: v.f, fi: v.fi });
+    });
+    $("total").textContent = Math.round(t.kcal) + " kcal";
+    $("macros").textContent = "Protein " + Math.round(t.p) + " g · Karbo " + Math.round(t.c) + " g · Fett " + Math.round(t.f) + " g";
+    var json = JSON.stringify({ v: 1, items: list });
+    $("code").value = list.length ? "HELSE1:" + btoa(unescape(encodeURIComponent(json))) : "";
+    $("copybtn").disabled = !list.length;
+  }
+
+  function show(res) {
+    $("desc").textContent = res.meal_description || "Måltid";
+    $("notes").textContent = res.notes || "";
+    current = {
+      items: (res.items || []).slice(0, 20).map(function (i) {
+        return {
+          name: String(i.name || "Matvare"), grams: Math.max(1, num(i.grams)), on: true, confidence: String(i.confidence || "middels"),
+          base: { grams: Math.max(1, num(i.grams)), kcal: num(i.kcal), p: num(i.protein_g), c: num(i.carbs_g), f: num(i.fat_g), fi: num(i.fiber_g) }
+        };
+      })
+    };
+    render();
+    $("result").classList.remove("hidden"); $("copy").classList.remove("hidden");
+  }
+
+  $("go").addEventListener("click", async function () {
+    if (!blob) return;
+    $("error").textContent = ""; $("go").disabled = true; $("status").textContent = "Claude analyserer bildet…";
+    try {
+      if (!sampler) sampler = await claude.use("sample");
+      if (!sampler) throw new Error("Bildeanalyse er ikke tilgjengelig her. Åpne siden fra claude.ai.");
+      var lim = await sampler.limits();
+      if (!lim || !lim.images) throw new Error("Denne visningen støtter ikke bilder. Åpne siden i Claude-appen eller på claude.ai.");
+      var hint = $("hint").value.trim();
+      var text = PROMPT + (hint ? "\n\nBeskrivelse fra bruker: " + hint : "") + "\n\nEstimer måltidet på bildet.";
+      var res = await sampler.json(text, { images: [blob], cache: false });
+      if (!res || res.is_food === false || !res.items || !res.items.length) {
+        $("error").textContent = "Jeg ser ikke mat på dette bildet. Prøv et annet bilde, eller legg til en beskrivelse.";
+        $("result").classList.add("hidden"); $("copy").classList.add("hidden");
+      } else { show(res); }
+    } catch (e) {
+      var m = (e && e.code === "rate_limited") ? "For mange forespørsler akkurat nå. Vent litt og prøv igjen."
+            : (e && e.code === "not_granted") ? "Du må gi tillatelse for at siden skal kunne bruke Claude."
+            : (e && e.message) || "Noe gikk galt. Prøv igjen.";
+      $("error").textContent = m;
+    }
+    $("status").textContent = ""; $("go").disabled = false;
+  });
+
+  $("copybtn").addEventListener("click", function () {
+    var t = $("code").value;
+    var done = function () { $("copybtn").textContent = "Kopiert ✓"; setTimeout(function () { $("copybtn").textContent = "Kopier koden"; }, 2000); };
+    var fallback = function () { $("code").focus(); $("code").select(); $("copybtn").textContent = "Merk og kopier koden under"; };
+    try { navigator.clipboard.writeText(t).then(done, fallback); } catch (e) { fallback(); }
+  });
+})();
+</script>
+</body>
+</html>
