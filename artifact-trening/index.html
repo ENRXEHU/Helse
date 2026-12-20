@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treningsopplegg</title>
+<meta name="claude:search" content="Et verktøy der du svarer på noen spørsmål om mål, erfaring, tid og utstyr, og Claude lager et personlig treningsopplegg med økter, øvelser, sett og repetisjoner. Du kan be om justeringer og kopiere opplegget over i Helse-appen. Mørkt mobilgrensesnitt. Også kjent som treningsprogram eller treningsplan.">
+<style>
+/* Retning: samme mørke, rolige flate som resten av Helse. Én grønn aksent, skjema øverst og resultat under. */
+:root {
+  --bg: #0E1116; --card: #171C23; --line: #2A323D; --text: #F2F4F7; --muted: #98A2B1;
+  --accent: #4ADE80; --warn: #FBBF24; --bad: #F87171;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { padding: 18px 16px 72px; max-width: 600px; margin: 0 auto; line-height: 1.45; }
+h1 { font-size: 26px; margin: 6px 0 4px; font-weight: 800; }
+p.lead { color: var(--muted); margin: 0 0 14px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 13px 16px; cursor: pointer; width: 100%; background: var(--accent); color: #0E1116; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], textarea, select { font: inherit; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px; }
+textarea { min-height: 70px; resize: vertical; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.checks { display: grid; gap: 8px; margin-top: 4px; }
+.checks label { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text); font-size: 15px; }
+input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+.note { color: var(--muted); font-size: 13px; margin-top: 8px; }
+.err { color: var(--bad); margin-top: 8px; }
+.hidden { display: none !important; }
+.sess { border-top: 1px solid var(--line); padding: 12px 0; }
+.sess:first-of-type { border-top: 0; padding-top: 0; }
+.sess .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.sess b { font-size: 17px; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); margin-right: 4px; }
+.pill.g { color: var(--accent); border-color: var(--accent); }
+.ex { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.ex span:last-child { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sched { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 6px; }
+.sched div { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 2px; text-align: center; font-size: 11px; color: var(--muted); }
+.sched div b { display: block; font-size: 15px; color: var(--text); }
+.sched div.on { border-color: var(--accent); }
+textarea.code { font-size: 11px; min-height: 60px; word-break: break-all; margin-top: 8px; }
+.banner { background: #2a1f10; border: 1px solid var(--warn); color: var(--warn); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Treningsopplegg</h1>
+<p class="lead">Svar på noen spørsmål, så lager Claude et opplegg du kan bruke i Helse.</p>
+<div id="banner" class="banner hidden" role="status"></div>
+
+<section class="card" id="form">
+  <h2>Om deg</h2>
+  <label for="goal">Hovedmål</label>
+  <select id="goal">
+    <option value="bygge muskler og bli sterkere">Bygge muskler og bli sterkere</option>
+    <option value="gå ned i vekt og beholde muskler">Gå ned i vekt og beholde muskler</option>
+    <option value="bedre kondisjon og utholdenhet">Bedre kondisjon og utholdenhet</option>
+    <option value="generell form og helse">Generell form og helse</option>
+  </select>
+  <div class="grid2">
+    <div><label for="exp">Erfaring med styrketrening</label>
+      <select id="exp"><option>nybegynner</option><option selected>middels</option><option>erfaren</option></select></div>
+    <div><label for="days">Treningsdager per uke</label>
+      <select id="days"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></div>
+    <div><label for="len">Tid per økt</label>
+      <select id="len"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="75">75 min</option></select></div>
+    <div><label for="age">Alder (valgfritt)</label><input id="age" type="number" inputmode="numeric" placeholder="35"></div>
+  </div>
+  <label>Utstyr du har tilgang til</label>
+  <div class="checks">
+    <label><input type="checkbox" class="eq" value="treningssenter med frivekter og maskiner" checked> Treningssenter</label>
+    <label><input type="checkbox" class="eq" value="manualer hjemme"> Manualer hjemme</label>
+    <label><input type="checkbox" class="eq" value="strikk og kroppsvekt"> Strikk og kroppsvekt</label>
+    <label><input type="checkbox" class="eq" value="kettlebell"> Kettlebell</label>
+    <label><input type="checkbox" class="eq" value="tredemølle, sykkel eller utendørs løping"> Løpebånd, sykkel eller ute</label>
+  </div>
+  <label for="other">Annen trening du allerede gjør (tas hensyn til)</label>
+  <textarea id="other" placeholder="f.eks. padel eller squash 1 gang i uka, klatring, turer"></textarea>
+  <label for="injury">Skader eller begrensninger</label>
+  <textarea id="injury" placeholder="f.eks. vondt i venstre kne, ømme skuldre"></textarea>
+  <label for="likes">Øvelser du liker eller ikke liker</label>
+  <textarea id="likes" placeholder="f.eks. liker markløft, hater burpees"></textarea>
+  <div style="height:12px"></div>
+  <button id="go" type="button">Lag treningsopplegg</button>
+  <div id="status" class="note" role="status"></div>
+  <div id="error" class="err" role="alert"></div>
+</section>
+
+<section id="result" class="hidden">
+  <div class="card">
+    <h2>Opplegget ditt</h2>
+    <div id="pname" style="font-size:20px;font-weight:800"></div>
+    <div id="pnotes" class="note"></div>
+    <div id="sched" class="sched" aria-label="Ukeplan"></div>
+  </div>
+  <div class="card" id="sessions"></div>
+  <div class="card">
+    <h2>Progresjon</h2>
+    <div id="prog" class="note" style="margin-top:0"></div>
+  </div>
+  <div class="card">
+    <h2>Til Helse</h2>
+    <button id="copybtn" type="button">Kopier opplegget</button>
+    <div class="note">Åpne Helse, trykk Trening, og lim inn koden i feltet.</div>
+    <textarea id="code" class="code hidden" readonly aria-label="Kode"></textarea>
+  </div>
+  <div class="card">
+    <h2>Juster</h2>
+    <label for="tweak" style="margin-top:0">Hva vil du endre?</label>
+    <textarea id="tweak" placeholder="f.eks. mer overkropp, ingen markløft, kortere økter på onsdag"></textarea>
+    <div style="height:10px"></div>
+    <button id="redo" type="button" class="ghost">Lag på nytt med endringene</button>
+  </div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (k === "class") e.className = attrs[k]; else if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  var db = null, sampler = null, plan = null;
+  var DAYS = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"];
+
+  function profile() {
+    var eq = Array.prototype.map.call(document.querySelectorAll(".eq:checked"), function (c) { return c.value; });
+    return "Hovedmål: " + $("goal").value + "\nErfaring: " + $("exp").value + "\nTreningsdager per uke: " + $("days").value + "\nTid per økt: " + $("len").value + " min" +
+      "\nAlder: " + ($("age").value || "ikke oppgitt") + "\nUtstyr: " + (eq.join(", ") || "kun kroppsvekt") +
+      "\nAnnen trening: " + ($("other").value.trim() || "ingen") + "\nSkader/begrensninger: " + ($("injury").value.trim() || "ingen") + "\nØvelsespreferanser: " + ($("likes").value.trim() || "ingen");
+  }
+
+  async function generate(tweak) {
+    $("error").textContent = ""; $("go").disabled = true; $("redo").disabled = true; $("status").textContent = "Claude lager opplegget… det tar litt tid.";
+    try {
+      if (!sampler) sampler = await claude.use("sample");
+      if (!sampler) throw new Error("Claude er ikke tilgjengelig her. Åpne siden fra claude.ai.");
+      var prompt = "Du er en erfaren personlig trener med utdanning innen treningsfysiologi. Lag et trygt og realistisk treningsopplegg.\n\nBRUKER:\n" + profile() + "\n\n" +
+        (tweak && plan ? "FORRIGE OPPLEGG (JSON):\n" + JSON.stringify(plan) + "\n\nBRUKEREN ØNSKER DISSE ENDRINGENE: " + tweak + "\nLag et oppdatert opplegg.\n\n" : "") +
+        "KRAV:\n- Nøyaktig så mange styrke- eller kondisjonsøkter som treningsdager per uke, fordelt med hvile mellom hardere økter. Ta hensyn til annen trening brukeren allerede gjør, og ikke legg tunge bein-økter rett før eller etter hard annen belastning.\n" +
+        "- Hver økt passer tidsrammen. Bruk bare utstyret brukeren har. Respekter skader og preferanser. Bruk vanlige norske øvelsesnavn.\n" +
+        "- Styrkeøkter: 4–7 øvelser med sets, reps (område som '8-10'), pause i sekunder og kort teknikknotat. Kondisjonsøkter har tom exercises-liste og beskrivelse i description (varighet og intensitet, f.eks. sone 2).\n" +
+        "- warmup og cooldown: én kort setning hver.\n- progression: konkret regel for hvordan vekt/reps økes uke for uke, og når man tar en lettere uke (deload).\n" +
+        "- schedule: nøyaktig 7 elementer (Man til Søn), hver er en økt-key (f.eks. 'A') eller 'hvile'.\n" +
+        'Svar KUN med gyldig JSON i dette formatet:\n{"name":"Navn på opplegget","notes":"1–2 setninger om opplegget","sessions":[{"key":"A","name":"Overkropp","type":"styrke|kondisjon|mobilitet","focus":"kort fokus","duration_min":55,"warmup":"…","cooldown":"…","description":"","exercises":[{"name":"Benkpress","sets":4,"reps":"6-8","rest_s":120,"note":"kort teknikknotat"}]}],"schedule":["A","hvile","B","hvile","C","hvile","hvile"],"progression":"…"}';
+      var res = await sampler.json(prompt, { cache: false });
+      if (!res || !res.sessions || !res.sessions.length || !res.schedule) throw new Error("Fikk ikke et gyldig opplegg. Prøv igjen.");
+      plan = { v: 2, name: String(res.name || "Treningsopplegg").slice(0, 80), notes: String(res.notes || "").slice(0, 400), progression: String(res.progression || "").slice(0, 600),
+        schedule: (res.schedule || []).slice(0, 7).map(String), sessions: res.sessions.slice(0, 7).map(function (s) {
+          return { key: String(s.key || "").slice(0, 4), name: String(s.name || "Økt").slice(0, 60), type: String(s.type || "styrke"), focus: String(s.focus || "").slice(0, 100),
+            duration_min: Math.round(num(s.duration_min)) || 45, warmup: String(s.warmup || "").slice(0, 200), cooldown: String(s.cooldown || "").slice(0, 200), description: String(s.description || "").slice(0, 300),
+            exercises: (s.exercises || []).slice(0, 10).map(function (x) { return { name: String(x.name || "Øvelse").slice(0, 60), sets: Math.min(10, Math.max(1, Math.round(num(x.sets)) || 3)), reps: String(x.reps || "8-12").slice(0, 12), rest_s: Math.round(num(x.rest_s)) || 90, note: String(x.note || "").slice(0, 120) }; }) };
+        }) };
+      if (db) { try { await db.doc("state/plan").set({ plan: plan, created: Date.now() }); } catch (e) { /* valgfritt */ } }
+      render(); $("result").classList.remove("hidden"); window.scrollTo(0, $("result").offsetTop - 10);
+    } catch (e) { $("error").textContent = (e && e.code === "rate_limited") ? "For mange forespørsler akkurat nå. Vent litt og prøv igjen." : (e && e.code === "not_granted") ? "Du må gi tillatelse for at siden kan bruke Claude." : (e && e.message) || "Noe gikk galt. Prøv igjen."; }
+    $("status").textContent = ""; $("go").disabled = false; $("redo").disabled = false;
+  }
+
+  function render() {
+    $("pname").textContent = plan.name; $("pnotes").textContent = plan.notes;
+    var s = $("sched"); s.textContent = "";
+    DAYS.forEach(function (d, i) { var k = plan.schedule[i] || "hvile", on = k.toLowerCase() !== "hvile"; s.appendChild(h("div", { class: on ? "on" : "" }, [d, h("b", { text: on ? k : "–" })])); });
+    var box = $("sessions"); box.textContent = ""; box.appendChild(h("h2", { text: "Øktene" }));
+    plan.sessions.forEach(function (x) {
+      var el = h("div", { class: "sess" }, [h("div", { class: "top" }, [h("b", { text: x.key + " · " + x.name }), h("span", { class: "pill", text: x.duration_min + " min" })]),
+        h("div", { class: "note", text: x.focus, style: "margin-top:2px" })]);
+      if (x.warmup) el.appendChild(h("div", { class: "note", text: "Oppvarming: " + x.warmup }));
+      x.exercises.forEach(function (e) { el.appendChild(h("div", { class: "ex" }, [h("span", { text: e.name }), h("span", { text: e.sets + " × " + e.reps })])); });
+      if (x.description) el.appendChild(h("div", { class: "note", text: x.description }));
+      if (x.cooldown) el.appendChild(h("div", { class: "note", text: "Nedkjøling: " + x.cooldown }));
+      box.appendChild(el);
+    });
+    $("prog").textContent = plan.progression;
+    $("code").value = "HELSE2:" + btoa(unescape(encodeURIComponent(JSON.stringify(plan))));
+  }
+
+  $("go").addEventListener("click", function () { generate(""); });
+  $("redo").addEventListener("click", function () { var t = $("tweak").value.trim(); if (!t) { $("error").textContent = "Skriv først hva du vil endre."; return; } generate(t); });
+  $("copybtn").addEventListener("click", function () {
+    var b = $("copybtn"), t = $("code").value;
+    var ok = function () { b.textContent = "Kopiert ✓"; setTimeout(function () { b.textContent = "Kopier opplegget"; }, 1800); };
+    var fb = function () { $("code").classList.remove("hidden"); $("code").focus(); $("code").select(); b.textContent = "Merk og kopier koden under"; };
+    try { navigator.clipboard.writeText(t).then(ok, fb); } catch (e) { fb(); }
+  });
+
+  (async function init() {
+    var t = setTimeout(function () { if (!db) { $("banner").textContent = "Fikk ikke kontakt med lagringen. Opplegget fungerer, men blir ikke husket."; $("banner").classList.remove("hidden"); } }, 10000);
+    try { db = await claude.use("db"); } catch (e) { db = null; }
+    clearTimeout(t);
+    if (!db) return;
+    $("banner").classList.add("hidden");
+    db.doc("state/plan").onSnapshot(function (s) { if (s.exists && !plan) { var d = s.data(); if (d && d.plan && d.plan.sessions) { plan = d.plan; render(); $("result").classList.remove("hidden"); } } });
+  })();
+})();
+</script>
+</body>
+</html>
