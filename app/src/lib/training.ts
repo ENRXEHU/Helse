@@ -79,9 +79,12 @@ type Day = { date: string; hrv_last_night: number | null; sleep_score: number | 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export function computeReadiness(rows: Day[]): Readiness | null {
-  if (!rows.length) return null;
-  const latest = rows[rows.length - 1];
-  const prev = rows.slice(0, -1).slice(-14);
+  // Siste dag med søvn/HRV-data. En ny dag som akkurat har startet (f.eks. kl. 02) har ingen natt ennå.
+  let li = rows.length - 1;
+  while (li >= 0 && rows[li].sleep_seconds == null && rows[li].hrv_last_night == null) li--;
+  if (li < 0) return null;
+  const latest = rows[li];
+  const prev = rows.slice(0, li).slice(-14);
   const f: Factor[] = [];
   const hrvBase = prev.map((r) => r.hrv_last_night).filter((x): x is number => x != null);
   if (latest.hrv_last_night != null && hrvBase.length >= 5) {

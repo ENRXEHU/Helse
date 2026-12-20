@@ -73,7 +73,10 @@ Deno.serve(async (req) => {
     if (!apiKey) throw new Error("Mangler Garmin-nøkkel (GARMIN_API_KEY) i Supabase-hemmelighetene");
     const token = await getToken(apiKey);
     const daily = new Map<string, Record<string, J>>();
-    const row = (date: string) => {
+    let skipped = 0;
+    const row = (date: unknown): Record<string, J> => {
+      // Garmin sender av og til oppføringer uten gyldig dato (f.eks. ufullstendig ny dag): hopp over dem.
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { skipped++; return {}; }
       if (!daily.has(date)) daily.set(date, { user_id: userId, date });
       return daily.get(date)!;
     };
@@ -173,7 +176,7 @@ Deno.serve(async (req) => {
       if (page.length < 50) break;
     }
 
-    const msg = `OK: ${dailyRows.length} dager, ${acts} aktiviteter (siste ${days} dager)`;
+    const msg = `OK: ${dailyRows.length} dager, ${acts} aktiviteter (siste ${days} dager)${skipped ? `, ${skipped} oppføringer uten dato hoppet over` : ""}`;
     await log(true, msg);
     return Response.json({ ok: true, message: msg });
   } catch (e) {

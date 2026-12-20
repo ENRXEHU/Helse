@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -40,7 +40,7 @@ export default function App() {
     <NavigationContainer theme={theme}>
       <StatusBar style="light" />
       {session ? (
-        <Tab.Navigator screenOptions={{ headerShown: false, tabBarIcon: () => null, tabBarLabelStyle: { fontSize: 14, fontWeight: '600', paddingBottom: 6 }, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted }}>
+        <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarShowLabel: false, tabBarIcon: ({ color }) => <Text numberOfLines={1} style={{ color, fontSize: 13, fontWeight: '600' }}>{route.name}</Text>, tabBarIconStyle: { width: '100%', height: 24 }, tabBarItemStyle: { justifyContent: 'center' }, tabBarStyle: Platform.OS === 'web' ? { height: 84, paddingTop: 6, paddingBottom: 30 } : undefined, tabBarActiveTintColor: c.accent, tabBarInactiveTintColor: c.muted })}>
           <Tab.Screen name="I dag" component={TodayScreen} />
           <Tab.Screen name="Mat" component={FoodScreen} />
           <Tab.Screen name="Trening" component={TrainingScreen} />
