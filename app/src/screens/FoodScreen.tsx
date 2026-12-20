@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AddFood from '../components/AddFood';
 import { Btn, Card, Chips, Field, Muted, Row, Stat } from '../components/ui';
 import { FoodLog, MEALS, Meal, deleteEntry, localDate, saveSettings, shiftDate, sumLog, updateEntry, useBurned, useFoodLog, useSettings } from '../lib/food';
@@ -52,6 +52,11 @@ export default function FoodScreen() {
           ) : null}
           <Pressable onPress={() => setGoals(true)}><Text style={st.link}>{goal ? 'Endre mål' : 'Sett daglige mål'}</Text></Pressable>
         </Card>
+
+        <Pressable style={st.plan} onPress={() => Linking.openURL('https://claude.ai/artifact/9uYUxDJQ2FL8exvCZaRdpx')}>
+          <Text style={st.planTitle}>Matplan og kjøleskap ›</Text>
+          <Muted>Bilde av kjøleskapet, ukeplan, handleliste og billigere alternativer</Muted>
+        </Pressable>
 
         {MEALS.map((m) => {
           const items = rows.filter((r) => r.meal === m.key);
@@ -146,6 +151,8 @@ const st = StyleSheet.create({
   date: { color: c.text, fontSize: 16, fontWeight: '600' },
   bar: { height: 8, borderRadius: 4, backgroundColor: c.border, marginTop: 12, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4 },
+  plan: { backgroundColor: c.card, borderRadius: 14, borderWidth: 1, borderColor: c.accent, padding: 14, marginBottom: 12 },
+  planTitle: { color: c.accent, fontSize: 16, fontWeight: '700', marginBottom: 2 },
   link: { color: c.accent, marginTop: 12, fontWeight: '600' },
   item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.border },
   name: { color: c.text, fontSize: 15, fontWeight: '600' },
