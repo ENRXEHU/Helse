@@ -25,6 +25,9 @@ export type Daily = {
   hrv_last_night: number | null;
   hrv_weekly_avg: number | null;
   hrv_status: string | null;
+  sleep_start?: string | null;
+  sleep_end?: string | null;
+  raw?: { sleep?: any } | null;
 };
 
 export type Activity = {

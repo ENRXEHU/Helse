@@ -1,5 +1,6 @@
-import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import SleepDetail from '../components/SleepDetail';
 import { Card, Muted, Row, Stat } from '../components/ui';
 import { useDaily, useSyncLog } from '../lib/data';
 import { fmtDur, fmtHours, fmtNum } from '../lib/format';
@@ -7,12 +8,13 @@ import { supabase } from '../lib/supabase';
 import { c } from '../theme';
 
 export default function TodayScreen() {
-  const { data, loading, error, reload } = useDaily(7);
+  const { data, loading, error, reload } = useDaily(14);
   const sync = useSyncLog();
+  const [sleepOpen, setSleepOpen] = useState(false);
   const latest = data.length ? data[data.length - 1] : null;
   const night = [...data].reverse().find((d) => d.sleep_seconds != null || d.hrv_last_night != null) ?? latest;
   // Ny dag uten søvndata ennå (f.eks. natt): vis siste natt med data og dagens aktivitet fra ny dag.
-  const today = latest && night && latest.date !== night.date ? { ...latest, sleep_seconds: night.sleep_seconds, sleep_deep_seconds: night.sleep_deep_seconds, sleep_light_seconds: night.sleep_light_seconds, sleep_rem_seconds: night.sleep_rem_seconds, sleep_awake_seconds: night.sleep_awake_seconds, sleep_score: night.sleep_score, hrv_last_night: night.hrv_last_night, hrv_weekly_avg: night.hrv_weekly_avg, hrv_status: night.hrv_status, resting_hr: night.resting_hr ?? latest.resting_hr, body_battery_max: night.body_battery_max, body_battery_min: night.body_battery_min, body_battery_end: latest.body_battery_end ?? night.body_battery_end } : latest;
+  const today = latest && night && latest.date !== night.date ? { ...latest, sleep_start: night.sleep_start, sleep_end: night.sleep_end, sleep_seconds: night.sleep_seconds, sleep_deep_seconds: night.sleep_deep_seconds, sleep_light_seconds: night.sleep_light_seconds, sleep_rem_seconds: night.sleep_rem_seconds, sleep_awake_seconds: night.sleep_awake_seconds, sleep_score: night.sleep_score, hrv_last_night: night.hrv_last_night, hrv_weekly_avg: night.hrv_weekly_avg, hrv_status: night.hrv_status, resting_hr: night.resting_hr ?? latest.resting_hr, body_battery_max: night.body_battery_max, body_battery_min: night.body_battery_min, body_battery_end: latest.body_battery_end ?? night.body_battery_end } : latest;
   const showingPrev = !!(latest && night && latest.date !== night.date);
   const total = today?.sleep_seconds ?? 0;
   const part = (v: number | null) => (total && v ? Math.round((v / total) * 100) : 0);
@@ -38,7 +40,8 @@ export default function TodayScreen() {
         <>
           <Muted>{new Date((showingPrev && night ? night.date : today.date) + 'T12:00:00').toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' })}{showingPrev ? ' (siste natt med data)' : ''}</Muted>
           <View style={{ height: 10 }} />
-          <Card title="Søvn">
+          <Pressable onPress={() => setSleepOpen(true)}>
+          <Card title="Søvn ›">
             <Row>
               <Stat label="Søvnscore" value={fmtNum(today.sleep_score)} color={c.sleep} />
               <Stat label="Varighet" value={fmtHours(today.sleep_seconds)} />
@@ -52,7 +55,9 @@ export default function TodayScreen() {
               </View>
             ) : null}
             <Muted>Dyp {fmtDur(today.sleep_deep_seconds)} · REM {fmtDur(today.sleep_rem_seconds)} · Lett {fmtDur(today.sleep_light_seconds)}</Muted>
+            <Muted>{today.sleep_start && today.sleep_end ? `${new Date(today.sleep_start).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}–${new Date(today.sleep_end).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })} · ` : ''}Trykk for detaljer</Muted>
           </Card>
+          </Pressable>
           <Card title="Restitusjon">
             <Row>
               <Stat label="Body Battery" value={fmtNum(today.body_battery_end ?? today.body_battery_max)} sub={`maks ${fmtNum(today.body_battery_max)} · min ${fmtNum(today.body_battery_min)}`} color={c.battery} />
@@ -77,6 +82,7 @@ export default function TodayScreen() {
           </Card>
         </>
       ) : null}
+      {sleepOpen ? <SleepDetail nights={data} startDate={(night ?? today!).date} onClose={() => setSleepOpen(false)} /> : null}
       {sync.last ? <Muted>Sist synket {new Date(sync.last.ran_at).toLocaleString('nb-NO')}</Muted> : null}
     </ScrollView>
   );
