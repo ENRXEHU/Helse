@@ -57,18 +57,36 @@ function windows(days: number, size = 14): [string, string][] {
   return out;
 }
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sync-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  // To måter å autentisere på: delt hemmelighet (cron) eller innlogget eier (knappen i appen).
   const given = new TextEncoder().encode(req.headers.get("x-sync-secret") ?? "");
   const want = new TextEncoder().encode(env("SYNC_SECRET"));
   let diff = given.length ^ want.length;
   for (let i = 0; i < want.length; i++) diff |= (given[i] ?? 0) ^ want[i];
+  let manual = false;
   if (diff !== 0) {
-    return new Response("Ikke tillatt", { status: 401 });
+    const auth = req.headers.get("Authorization") ?? "";
+    const uc = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: auth } } });
+    const { data: u } = await uc.auth.getUser();
+    if (!u?.user || u.user.id !== env("OWNER_USER_ID")) return new Response("Ikke tillatt", { status: 401, headers: CORS });
+    manual = true;
   }
   const userId = env("OWNER_USER_ID");
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
-  const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get("days") ?? 3), 1), 365);
+  const days = Math.min(Math.max(Number(new URL(req.url).searchParams.get("days") ?? 3), 1), manual ? 7 : 365);
 
+  if (manual) {
+    const { data: last } = await db.from("sync_log").select("ran_at").order("ran_at", { ascending: false }).limit(1);
+    if (last?.[0] && Date.now() - new Date(last[0].ran_at).getTime() < 15000) return reply({ ok: true, message: "Nettopp synket, vent noen sekunder" });
+  }
   const log = async (ok: boolean, message: string) =>
     await db.from("sync_log").insert({ user_id: userId, ok, message });
 
@@ -183,10 +201,10 @@ Deno.serve(async (req) => {
 
     const msg = `OK: ${dailyRows.length} dager, ${acts} aktiviteter (siste ${days} dager)${skipped ? `, ${skipped} oppføringer uten dato hoppet over [${dbg.join(" | ").slice(0, 400)}]` : ""}`;
     await log(true, msg);
-    return Response.json({ ok: true, message: msg });
+    return reply({ ok: true, message: msg });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await log(false, msg);
-    return Response.json({ ok: false, message: msg }, { status: 500 });
+    return reply({ ok: false, message: msg }, 500);
   }
 });

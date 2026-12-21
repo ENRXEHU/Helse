@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import SleepDetail from '../components/SleepDetail';
-import { Card, Muted, Row, Stat } from '../components/ui';
-import { useDaily, useSyncLog } from '../lib/data';
+import { Btn, Card, Muted, Row, Stat } from '../components/ui';
+import { runSync, useDaily, useSyncLog } from '../lib/data';
 import { fmtDur, fmtHours, fmtNum } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { c } from '../theme';
@@ -11,6 +11,15 @@ export default function TodayScreen() {
   const { data, loading, error, reload } = useDaily(14);
   const sync = useSyncLog();
   const [sleepOpen, setSleepOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const doSync = async () => {
+    setSyncing(true); setSyncMsg(null);
+    const r = await runSync();
+    setSyncMsg({ ok: r.ok, text: r.message });
+    await Promise.all([reload(), sync.reload()]);
+    setSyncing(false);
+  };
   const latest = data.length ? data[data.length - 1] : null;
   const night = [...data].reverse().find((d) => d.sleep_seconds != null || d.hrv_last_night != null) ?? latest;
   // Ny dag uten søvndata ennå (f.eks. natt): vis siste natt med data og dagens aktivitet fra ny dag.
@@ -83,6 +92,9 @@ export default function TodayScreen() {
         </>
       ) : null}
       {sleepOpen ? <SleepDetail nights={data} startDate={(night ?? today!).date} onClose={() => setSleepOpen(false)} /> : null}
+      <Btn label={syncing ? 'Synker fra Garmin…' : 'Synk fra Garmin nå'} onPress={doSync} disabled={syncing} />
+      {syncMsg ? <Text style={{ color: syncMsg.ok ? c.accent : c.danger, marginTop: 8 }}>{syncMsg.ok ? 'Ferdig: ' : ''}{syncMsg.text}</Text> : null}
+      <View style={{ height: 8 }} />
       {sync.last ? <Muted>Sist synket {new Date(sync.last.ran_at).toLocaleString('nb-NO')}</Muted> : null}
     </ScrollView>
   );

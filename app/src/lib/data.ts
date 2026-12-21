@@ -45,3 +45,9 @@ export function useSyncLog() {
   useEffect(() => { load(); }, [load]);
   return { last, reload: load };
 }
+
+export async function runSync(): Promise<{ ok: boolean; message: string }> {
+  const { data, error } = await supabase.functions.invoke('garmin-sync', { body: {} });
+  if (error) return { ok: false, message: error.message?.includes('401') || error.message?.includes('non-2xx') ? 'Synk feilet. Prøv igjen om litt.' : error.message };
+  return { ok: !!data?.ok, message: String(data?.message ?? '') };
+}
