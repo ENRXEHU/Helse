@@ -58,7 +58,11 @@ function windows(days: number, size = 14): [string, string][] {
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-sync-secret") !== env("SYNC_SECRET")) {
+  const given = new TextEncoder().encode(req.headers.get("x-sync-secret") ?? "");
+  const want = new TextEncoder().encode(env("SYNC_SECRET"));
+  let diff = given.length ^ want.length;
+  for (let i = 0; i < want.length; i++) diff |= (given[i] ?? 0) ^ want[i];
+  if (diff !== 0) {
     return new Response("Ikke tillatt", { status: 401 });
   }
   const userId = env("OWNER_USER_ID");
